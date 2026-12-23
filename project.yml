@@ -1,0 +1,86 @@
+name: Sightline
+options:
+  bundleIdPrefix: com.sightlineformac
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    DEVELOPMENT_TEAM: KPQU8X839X
+    CODE_SIGN_STYLE: Automatic
+    DEAD_CODE_STRIPPING: YES
+packages:
+  SightlineCore:
+    path: Packages/SightlineCore
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: "2.10.0"
+  # Shared Brushed components.
+  PanelKit:
+    url: https://github.com/coreyhaines31/panelkit
+    from: "0.2.2"
+targets:
+  Sightline:
+    type: application
+    platform: macOS
+    sources:
+      - Sightline
+    dependencies:
+      - package: SightlineCore
+      - package: Sparkle
+      - package: PanelKit
+      # The `sightline` command; the Homebrew cask links it onto the PATH. It lives in Helpers
+      # because on a case-insensitive disk it would overwrite the app's own Sightline binary.
+      - target: SightlineCLI
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+        codeSignOnCopy: true
+    entitlements:
+      path: Sightline/Sightline.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
+    info:
+      path: Sightline/Info.plist
+      properties:
+        CFBundleDisplayName: Sightline
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.video
+        NSHumanReadableCopyright: Copyright © 2026 Corey Haines. FSL-1.1-MIT.
+        NSMicrophoneUsageDescription: Sightline listens while you read so the script can follow your voice. Audio never leaves your Mac and is never saved.
+        NSSpeechRecognitionUsageDescription: Sightline recognizes the words you say, on your Mac, to keep your place in the script.
+        SUFeedURL: https://github.com/coreyhaines31/sightline/releases/latest/download/appcast.xml
+        SUPublicEDKey: 5MTMTktA0NUipG5n3iJy+27VbXN9uKgO2BbCgK8yUKU=
+        SUEnableAutomaticChecks: true
+    settings:
+      base:
+        PRODUCT_NAME: Sightline
+        PRODUCT_BUNDLE_IDENTIFIER: com.sightlineformac.Sightline
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  SightlineCLI:
+    type: tool
+    platform: macOS
+    sources: [SightlineCLI]
+    dependencies:
+      - package: SightlineCore
+    settings:
+      base:
+        PRODUCT_NAME: sightline-cli
+        PRODUCT_MODULE_NAME: SightlineCLI
+        PRODUCT_BUNDLE_IDENTIFIER: com.sightlineformac.Sightline.CLI
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+schemes:
+  Sightline:
+    build:
+      targets:
+        Sightline: all
+    test:
+      targets:
+        - package: SightlineCore/SightlineCoreTests

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var model: AppModel
+    let updater: Updater
     @State private var learning: PedalAction?
     @State private var monitor: Any?
 
@@ -26,6 +27,20 @@ struct SettingsView: View {
                 Text("Line the arrow up with your lens. Narrower text makes your eyes move less.")
                     .font(.callout).foregroundStyle(.secondary)
             }
+            Section("Voice") {
+                ScrollModePicker(model: model)
+                if model.settings.scrollMode == .steady {
+                    Slider(value: $model.settings.steadySpeed, in: 80...240) {
+                        Text("\(Int(model.settings.steadySpeed)) words a minute")
+                    }
+                }
+                LabeledContent("“Prompter back”", value: "Rereads the sentence")
+                LabeledContent("“Prompter next”", value: "Skips the sentence")
+                LabeledContent("“Prompter top”", value: "Starts over")
+                LabeledContent("“Prompter rolling”", value: "Marks when your camera started")
+                Text("Your voice is recognized on this Mac. Audio is never saved or sent anywhere.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             Section("Foot pedal") {
                 ForEach(PedalAction.allCases) { action in
                     LabeledContent(action.title) {
@@ -45,8 +60,19 @@ struct SettingsView: View {
                         Text("Another app is using this key. Choose a different one.").foregroundStyle(.red)
                     }
                 }
-                Text("While you’re prompting, these keys control Sightline even when another app is in front. For a Stream Deck Pedal, first give each pedal a hotkey such as F13 in the Stream Deck app.")
+                Text("""
+                    While you’re prompting, these keys control Sightline even when another app is in front. \
+                    For a Stream Deck Pedal, first give each pedal a hotkey such as F13 in the Stream Deck app.
+                    """)
                     .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: Binding(
+                    get: { updater.checksAutomatically }, set: { updater.checksAutomatically = $0 }
+                ))
+                LabeledContent("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") {
+                    Button("Check Now") { updater.checkForUpdates() }
+                }
             }
         }
         .formStyle(.grouped)
@@ -60,7 +86,9 @@ struct SettingsView: View {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let key = PedalKey(event: event)
             // One key does one thing.
-            var pedal = model.settings.pedal.filter { $0.value.keyCode != key.keyCode || $0.value.modifiers != key.modifiers }
+            var pedal = model.settings.pedal.filter {
+                $0.value.keyCode != key.keyCode || $0.value.modifiers != key.modifiers
+            }
             pedal[action] = key
             model.settings.pedal = pedal
             stopLearning()

@@ -1,6 +1,10 @@
 import AppKit
-import PrompterCore
+import SightlineCore
 import SwiftUI
+
+enum PrompterCue: Equatable {
+    case live, paused, countdown(Int)
+}
 
 /// Draws the script as the teleprompter shows it. The desk preview uses the same view scaled down,
 /// so both always break lines and scroll identically.
@@ -8,13 +12,14 @@ struct PrompterCanvas: NSViewRepresentable {
     let follower: ScriptFollower
     let settings: PrompterSettings
     let canvasSize: CGSize
+    let cue: PrompterCue
     var onClickCharacter: ((Int) -> Void)?
 
     func makeNSView(context: Context) -> PrompterCanvasView { PrompterCanvasView() }
 
     func updateNSView(_ view: PrompterCanvasView, context: Context) {
         view.onClickCharacter = onClickCharacter
-        view.update(follower: follower, settings: settings, canvasSize: canvasSize)
+        view.update(follower: follower, settings: settings, canvasSize: canvasSize, cue: cue)
     }
 }
 
@@ -25,7 +30,9 @@ final class PrompterCanvasView: NSView {
     private let storage = NSTextStorage()
     private let layout = NSLayoutManager()
     private let container = NSTextContainer()
-    private var words: [ScriptText.Word] = []
+    private var script = ScriptText("")
+    private var words: [ScriptText.Word] { script.words }
+    private var cue = PrompterCue.live
     private var position = 0
     private var canvasSize = CGSize(width: 1280, height: 720)
     private var textWidth = 0.75
@@ -52,14 +59,18 @@ final class PrompterCanvasView: NSView {
     override var isOpaque: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func update(follower: ScriptFollower, settings: PrompterSettings, canvasSize: CGSize) {
+    func update(follower: ScriptFollower, settings: PrompterSettings, canvasSize: CGSize, cue: PrompterCue) {
+        if self.cue != cue {
+            self.cue = cue
+            needsDisplay = true
+        }
         let textChanged = storage.string != follower.script.text
         let layoutChanged = textChanged || fontSize != settings.fontSize || self.canvasSize != canvasSize
             || textWidth != settings.textWidth || readingLine != settings.readingLine
         guard layoutChanged || position != follower.position else { return }
 
         if layoutChanged {
-            words = follower.script.words
+            script = follower.script
             fontSize = settings.fontSize
             textWidth = settings.textWidth
             readingLine = settings.readingLine
@@ -69,8 +80,15 @@ final class PrompterCanvasView: NSView {
             paragraph.lineHeightMultiple = 1.12
             storage.setAttributedString(NSAttributedString(string: follower.script.text, attributes: [
                 .font: NSFont.systemFont(ofSize: fontSize, weight: .semibold),
-                .paragraphStyle: paragraph,
+                .paragraphStyle: paragraph
             ]))
+            let headingFont = NSFont.systemFont(ofSize: fontSize * 0.45, weight: .bold)
+            for section in script.sections {
+                storage.addAttribute(.font, value: headingFont, range: section.range)
+                // Keep the # marks in the text, so clicks land on the right word, but take up no room.
+                let marker = NSRange(location: section.range.location, length: section.markerLength)
+                storage.addAttribute(.font, value: NSFont.systemFont(ofSize: 0.1), range: marker)
+            }
             layout.ensureLayout(for: container)
         }
         position = follower.position
@@ -92,9 +110,13 @@ final class PrompterCanvasView: NSView {
 
         storage.beginEditing()
         let all = NSRange(location: 0, length: storage.length)
+        let alreadyRead = NSRange(location: 0, length: line.location)
         storage.addAttribute(.foregroundColor, value: NSColor(white: 0.62, alpha: 1), range: all)
-        storage.addAttribute(.foregroundColor, value: NSColor(white: 0.36, alpha: 1), range: NSRange(location: 0, length: line.location))
+        storage.addAttribute(.foregroundColor, value: NSColor(white: 0.36, alpha: 1), range: alreadyRead)
         storage.addAttribute(.foregroundColor, value: NSColor.white, range: line)
+        for aside in script.notes + script.sections.map(\.range) {
+            storage.addAttribute(.foregroundColor, value: NSColor.aside, range: aside)
+        }
         if position < words.count {
             storage.addAttribute(.foregroundColor, value: NSColor.sightline, range: word)
         }
@@ -133,22 +155,37 @@ final class PrompterCanvasView: NSView {
         marker.line(to: CGPoint(x: origin.x - size * 0.7, y: middle))
         marker.line(to: CGPoint(x: origin.x - size * 2, y: middle + size))
         marker.close()
-        NSColor.sightline.setFill()
+        // The speaker only sees the glass, so this is where they learn it stopped following.
+        (cue == .live ? NSColor.sightline : NSColor(white: 0.45, alpha: 1)).setFill()
         marker.fill()
 
         let fade = canvasSize.height * 0.12
         let gradient = NSGradient(starting: .black, ending: .black.withAlphaComponent(0))
         gradient?.draw(in: CGRect(x: 0, y: 0, width: canvasSize.width, height: fade), angle: 90)
         gradient?.draw(in: CGRect(x: 0, y: canvasSize.height - fade, width: canvasSize.width, height: fade), angle: -90)
+        if case .countdown(let count) = cue { draw(count: count) }
+    }
+
+    private func draw(count: Int) {
+        NSColor.black.withAlphaComponent(0.7).setFill()
+        CGRect(origin: .zero, size: canvasSize).fill()
+        let text = NSAttributedString(string: "\(count)", attributes: [
+            .font: NSFont.systemFont(ofSize: canvasSize.height * 0.4, weight: .bold), .foregroundColor: NSColor.sightline
+        ])
+        let size = text.size()
+        text.draw(at: CGPoint(x: (canvasSize.width - size.width) / 2, y: canvasSize.height * readingLine - size.height / 2))
     }
 
     // MARK: - Scrolling
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+        let screenChanged = NSWindow.didChangeScreenNotification
+        NotificationCenter.default.removeObserver(self, name: screenChanged, object: nil)
         if let window {
-            NotificationCenter.default.addObserver(self, selector: #selector(linkToScreen), name: NSWindow.didChangeScreenNotification, object: window)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(linkToScreen), name: screenChanged, object: window
+            )
         }
         linkToScreen()
     }
@@ -193,5 +230,7 @@ final class PrompterCanvasView: NSView {
 }
 
 extension NSColor {
+    /// Notes and section names, which aren't read aloud.
+    static let aside = NSColor(srgbRed: 0.45, green: 0.62, blue: 0.78, alpha: 1)
     static let sightline = NSColor(srgbRed: 1, green: 0.79, blue: 0.28, alpha: 1)
 }

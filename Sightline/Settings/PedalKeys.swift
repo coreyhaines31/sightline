@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import PrompterCore
+import SightlineCore
 
 struct PedalKey: Codable, Equatable {
     var keyCode: UInt32
@@ -23,7 +23,7 @@ struct PedalKey: Codable, Equatable {
         let names: [Int: String] = [
             kVK_Space: "Space", kVK_Return: "Return", kVK_Tab: "Tab", kVK_Delete: "Delete", kVK_Escape: "Esc",
             kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
-            kVK_PageUp: "Page Up", kVK_PageDown: "Page Down", kVK_Home: "Home", kVK_End: "End",
+            kVK_PageUp: "Page Up", kVK_PageDown: "Page Down", kVK_Home: "Home", kVK_End: "End"
         ]
         if let name = names[Int(event.keyCode)] { return name }
         guard let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first else { return "Key \(event.keyCode)" }

@@ -1,5 +1,5 @@
 import AppKit
-import PrompterCore
+import SightlineCore
 
 /// Covers the teleprompter's display without taking focus from the recording app.
 ///
@@ -18,9 +18,9 @@ final class PrompterWindow {
         panel.orderFrontRegardless()
     }
 
-    func update(follower: ScriptFollower, settings: PrompterSettings, canvasSize: CGSize) {
+    func update(follower: ScriptFollower, settings: PrompterSettings, canvasSize: CGSize, cue: PrompterCue) {
         canvas.isMirrored = settings.isMirrored
-        canvas.update(follower: follower, settings: settings, canvasSize: canvasSize)
+        canvas.update(follower: follower, settings: settings, canvasSize: canvasSize, cue: cue)
     }
 
     func hide() {
@@ -30,7 +30,9 @@ final class PrompterWindow {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
+        )
         panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false
