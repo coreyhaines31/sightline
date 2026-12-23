@@ -1,11 +1,11 @@
 import Foundation
 
 public enum PrompterCommand: String, CaseIterable, Codable, Sendable {
-    case top, back, next
+    case top, back, next, rolling
 }
 
 /// Tracks where the speaker is in a script from a stream of imperfect transcripts.
-public struct ScriptFollower {
+public struct ScriptFollower: Sendable {
     public let script: ScriptText
     /// Index of the next word to say. Equals `script.words.count` at the end.
     public private(set) var position = 0
@@ -26,6 +26,7 @@ public struct ScriptFollower {
         case .top: jump(to: 0)
         case .back: jump(to: script.sentenceStart(before: position))
         case .next: jump(to: script.sentenceStart(after: position))
+        case .rolling: break
         }
     }
 
@@ -79,15 +80,8 @@ public struct ScriptFollower {
         var bestMargin = 0.0
         for column in 0..<width where best[column] > -.infinity {
             let distance = low + column + 1 - position
-            let required: Double
-            switch distance {
-            case ..<(-3):
-                guard endsOnLastHeard[column] else { continue }
-                required = 6
-            case ...0: required = 0
-            default: required = min(6, 0.9 + 0.5 * Double(distance - 1))
-            }
-            let margin = best[column] - required
+            if distance < -3, !endsOnLastHeard[column] { continue }
+            let margin = best[column] - Self.pointsNeeded(toMove: distance)
             let candidate = distance >= -3 && distance <= 0 ? position : position + distance
             if margin > bestMargin || (margin == bestMargin && abs(candidate - position) < abs(target - position)) {
                 bestMargin = margin
@@ -95,6 +89,14 @@ public struct ScriptFollower {
             }
         }
         position = target
+    }
+
+    private static func pointsNeeded(toMove distance: Int) -> Double {
+        switch distance {
+        case ..<(-3): 6
+        case ...0: 0
+        default: min(6, 0.9 + 0.5 * Double(distance - 1))
+        }
     }
 
     /// Equal, or the same word with a different ending (build/built, teammate/teammates).

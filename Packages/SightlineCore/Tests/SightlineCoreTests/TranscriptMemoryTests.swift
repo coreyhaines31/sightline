@@ -1,5 +1,5 @@
+import SightlineCore
 import XCTest
-import PrompterCore
 
 final class TranscriptMemoryTests: XCTestCase {
     func testACommandStaysForgottenWhenOnlyTheWordsBeforeItBecomeFinal() {

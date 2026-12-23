@@ -1,11 +1,13 @@
+@testable import SightlineCore
 import XCTest
-@testable import PrompterCore
 
 final class ScriptFollowerTests: XCTestCase {
     private let script = ScriptText("""
     You’ve built an agent. It’s amazing. [smile at camera]
-    Let’s make sure your teammates and the right people at your organization can talk to it, chat with it, maybe make a new friend.
-    Chances are you built this little guy in your personal workspace. The agents and skills you built there are only available to you.
+    Let’s make sure your teammates and the right people at your organization can talk to it, \
+    chat with it, maybe make a new friend.
+    Chances are you built this little guy in your personal workspace. The agents and skills you built there \
+    are only available to you.
     """)
 
     private func follower(at word: String? = nil) -> ScriptFollower {
@@ -53,7 +55,9 @@ final class ScriptFollowerTests: XCTestCase {
     }
 
     func testRepeatedPhraseResolvesToTheNearestOne() {
-        let refrain = ScriptText("We ship every single Friday. Nobody slows down here. We ship every single Friday. Then we rest.")
+        let refrain = ScriptText("""
+            We ship every single Friday. Nobody slows down here. We ship every single Friday. Then we rest.
+            """)
         var follower = ScriptFollower(script: refrain)
         _ = follower.hear("we ship every single friday")
         XCTAssertEqual(follower.position, 5)
@@ -83,6 +87,21 @@ final class ScriptFollowerTests: XCTestCase {
         XCTAssertEqual(follower.position, 3)
         XCTAssertNil(follower.hear("then write a prompt next"))
         XCTAssertEqual(follower.position, 10)
+    }
+
+    func testHeadingsNameSectionsAndAreNotSpoken() {
+        let script = ScriptText("# The Hook\nHello there.\n\n## Fix it\nCall them #1 now.")
+        XCTAssertEqual(script.words.map(\.key), ["hello", "there", "call", "them", "1", "now"])
+        XCTAssertEqual(script.sections.map(\.title), ["The Hook", "Fix it"])
+        XCTAssertEqual(script.sections.map(\.firstWord), [0, 2])
+        XCTAssertEqual(script.section(at: 1)?.title, "The Hook")
+        XCTAssertEqual(script.sentenceStart(after: 0), 2)
+    }
+
+    func testRollingDoesNotMoveTheScript() {
+        var follower = follower(at: "chances")
+        XCTAssertEqual(follower.hear("prompter rolling"), .rolling)
+        XCTAssertEqual(nextWord(follower), "chances")
     }
 
     func testBackStepsThroughSentences() {
