@@ -1,0 +1,98 @@
+import XCTest
+@testable import PrompterCore
+
+final class ScriptFollowerTests: XCTestCase {
+    private let script = ScriptText("""
+    You’ve built an agent. It’s amazing. [smile at camera]
+    Let’s make sure your teammates and the right people at your organization can talk to it, chat with it, maybe make a new friend.
+    Chances are you built this little guy in your personal workspace. The agents and skills you built there are only available to you.
+    """)
+
+    private func follower(at word: String? = nil) -> ScriptFollower {
+        var follower = ScriptFollower(script: script)
+        if let word { follower.jump(to: script.words.firstIndex { $0.key == word }!) }
+        return follower
+    }
+
+    private func nextWord(_ follower: ScriptFollower) -> String? {
+        follower.position < script.words.count ? script.words[follower.position].key : nil
+    }
+
+    func testFollowsAGrowingTranscriptWordByWordAndSkipsNotes() {
+        var follower = follower()
+        let spoken = "you've built an agent it's amazing let's make sure your teammates".split(separator: " ")
+        for count in 1...spoken.count {
+            XCTAssertNil(follower.hear(spoken.prefix(count).joined(separator: " ")))
+            XCTAssertEqual(follower.position, count)
+        }
+    }
+
+    func testToleratesMisheardAndMissingWords() {
+        var follower = follower(at: "teammates")
+        _ = follower.hear("team mates and the write people at organizations can")
+        XCTAssertEqual(nextWord(follower), "talk")
+    }
+
+    func testStaysPutDuringAdLibs() {
+        var follower = follower(at: "chances")
+        _ = follower.hear("maybe make a new friend")
+        _ = follower.hear("maybe make a new friend and by the way that is a true story you know")
+        XCTAssertEqual(nextWord(follower), "chances")
+    }
+
+    func testReturnsToALineTheSpeakerRereads() {
+        var follower = follower(at: "chances")
+        _ = follower.hear("a new friend let's make sure your teammates and the")
+        XCTAssertEqual(nextWord(follower), "right")
+    }
+
+    func testCatchesUpWhenTheSpeakerSkipsAhead() {
+        var follower = follower()
+        _ = follower.hear("chances are you built this little guy")
+        XCTAssertEqual(nextWord(follower), "in")
+    }
+
+    func testRepeatedPhraseResolvesToTheNearestOne() {
+        let refrain = ScriptText("We ship every single Friday. Nobody slows down here. We ship every single Friday. Then we rest.")
+        var follower = ScriptFollower(script: refrain)
+        _ = follower.hear("we ship every single friday")
+        XCTAssertEqual(follower.position, 5)
+        _ = follower.hear("we ship every single friday")
+        XCTAssertEqual(follower.position, 5)
+    }
+
+    func testVoiceCommands() {
+        var follower = follower(at: "maybe")
+        XCTAssertEqual(follower.hear("chat with it maybe prompter back"), .back)
+        XCTAssertEqual(nextWord(follower), "lets")
+        XCTAssertEqual(follower.hear("Prompter, next"), .next)
+        XCTAssertEqual(nextWord(follower), "chances")
+        XCTAssertEqual(follower.hear("ugh prompt her go to the top"), .top)
+        XCTAssertEqual(follower.position, 0)
+    }
+
+    func testAGarbledRepeatOfAnEarlierCommandDoesNotRunItAgain() {
+        var follower = follower(at: "lets")
+        XCTAssertNil(follower.hear("prompter back let's prompter back let"))
+        XCTAssertEqual(nextWord(follower), "lets")
+    }
+
+    func testScriptedWordsAreNotCommands() {
+        var follower = ScriptFollower(script: ScriptText("Say prompter back to rewind. Then write a prompt. Next, run it."))
+        XCTAssertNil(follower.hear("say prompter back"))
+        XCTAssertEqual(follower.position, 3)
+        XCTAssertNil(follower.hear("then write a prompt next"))
+        XCTAssertEqual(follower.position, 10)
+    }
+
+    func testBackStepsThroughSentences() {
+        var follower = follower(at: "teammates")
+        follower.perform(.back)
+        XCTAssertEqual(nextWord(follower), "lets")
+        follower.perform(.back)
+        XCTAssertEqual(nextWord(follower), "its")
+        follower.jump(to: script.words.count)
+        follower.perform(.back)
+        XCTAssertEqual(nextWord(follower), "the")
+    }
+}
