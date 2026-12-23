@@ -20,7 +20,7 @@ final class RecognizerTranscriber: Transcriber {
     func start(hints: [String], onDownload: () -> Void) async throws -> any AudioSink {
         guard await Self.requestAccess() else {
             throw SpeechError("""
-                Allow Sightline in System Settings › Privacy & Security › Speech Recognition to follow your voice.
+                Allow Say The Lines in System Settings › Privacy & Security › Speech Recognition to follow your voice.
                 """)
         }
         guard let recognizer, recognizer.supportsOnDeviceRecognition else {

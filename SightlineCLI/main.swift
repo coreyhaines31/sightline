@@ -151,7 +151,7 @@ case "show":
 case "cuts":
     let chosen = operands.first.map { script(named: $0) }
     guard let session = library.sessions().first(where: { chosen == nil || $0.scriptID == chosen?.id }) else {
-        fail("No recordings yet. Prompt a script in Sightline, then press Stop.")
+        fail("No recordings yet. Prompt a script in Say The Lines, then press Stop.")
     }
     let cuts = CutList(session)
     let owner = library.scripts().first { $0.id == session.scriptID } ?? Script(text: session.text)

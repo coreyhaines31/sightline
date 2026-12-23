@@ -1,4 +1,4 @@
-# Sightline
+# Say The Lines
 
 A free, source-available (FSL-1.1-MIT) macOS teleprompter. It follows the speaker's voice, takes spoken and foot-pedal commands, and afterwards lists where the last good read of every line is.
 
@@ -23,7 +23,11 @@ Scripts/run-local.sh                      # generates the project, builds, and o
   - `Session` and `CutList`: what was read when, and the parts to keep.
   - `Library`: one JSON file per script and session, shared by the app and the command.
 - `Sightline/App/AppModel.swift` owns all state. `Prompter/` draws the glass and the desk, `Voice/` listens (`AnalyzerTranscriber` on macOS 26 and later, falling back to `RecognizerTranscriber`), `Library/` has storage and Cuts, `Settings/` has settings and pedal keys.
-- `SightlineCLI` is the `sightline` command. It ships as `Contents/Helpers/sightline-cli`, because on a case-insensitive disk `sightline` would overwrite the app's own binary.
+- `SightlineCLI` is the `sightline` command. It ships as `Contents/Helpers/sightline-cli`.
+
+## Names
+
+The product is Say The Lines. It was called Sightline first, and these keep that name on purpose: the repository, bundle IDs, update feed, `sightline` command and cask, `~/Library/Application Support/Sightline`, and the Xcode project, targets, and modules. Changing the bundle ID or the data folder would lose people's settings and scripts.
 
 ## Rules that are easy to break
 

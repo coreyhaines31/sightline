@@ -61,7 +61,7 @@ struct SettingsView: View {
                     }
                 }
                 Text("""
-                    While you’re prompting, these keys control Sightline even when another app is in front. \
+                    While you’re prompting, these keys control Say The Lines even when another app is in front. \
                     For a Stream Deck Pedal, first give each pedal a hotkey such as F13 in the Stream Deck app.
                     """)
                     .font(.callout).foregroundStyle(.secondary)

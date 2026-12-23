@@ -15,7 +15,7 @@ struct SightlineApp: App {
     init() { PanelFont.register() }
 
     var body: some Scene {
-        Window("Sightline", id: "main") {
+        Window("Say The Lines", id: "main") {
             ContentView(model: model)
                 .frame(minWidth: 900, minHeight: 600)
                 .panelAccent(Brand.accent)
@@ -46,7 +46,7 @@ struct SightlineApp: App {
                     .keyboardShortcut("-")
             }
             CommandGroup(replacing: .help) {
-                Link("Sightline Help", destination: Brand.repository.appending(path: "blob/main/README.md"))
+                Link("Say The Lines Help", destination: Brand.repository.appending(path: "blob/main/README.md"))
                 Link("Report a Bug", destination: Brand.repository.appending(path: "issues"))
             }
         }

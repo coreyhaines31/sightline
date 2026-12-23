@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Sightline from source and opens it, without an Apple Developer account.
+# Builds Say The Lines from source and opens it, without an Apple Developer account.
 #
 #   Scripts/run-local.sh
 #
@@ -28,7 +28,7 @@ if ! xcodebuild -project Sightline.xcodeproj -scheme Sightline -configuration De
   exit 1
 fi
 
-APP="$DERIVED/Build/Products/Debug/Sightline.app"
-pkill -f "Sightline.app/Contents/MacOS" 2>/dev/null || true
+APP="$DERIVED/Build/Products/Debug/Say The Lines.app"
+pkill -f "Say The Lines.app/Contents/MacOS" 2>/dev/null || true
 open "$APP"
-echo "✓ Running. Sightline is open."
+echo "✓ Running. Say The Lines is open."

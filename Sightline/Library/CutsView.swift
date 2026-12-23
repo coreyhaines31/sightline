@@ -86,7 +86,7 @@ struct CutsView: View {
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.trailing)
             .frame(width: 64)
-            Text("seconds after Sightline. Press Rolling, or say “prompter rolling”, and this fills itself in.")
+            Text("seconds after Say The Lines. Press Rolling, or say “prompter rolling”, and this fills itself in.")
                 .foregroundStyle(.secondary)
             Spacer()
             Button("Delete Recording", role: .destructive) {

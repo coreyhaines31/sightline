@@ -36,7 +36,7 @@ final class PrompterWindow {
         panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false
-        // Hiding Sightline (⌘H) to see the recording app must not blank the teleprompter.
+        // Hiding Say The Lines (⌘H) to see the recording app must not blank the teleprompter.
         panel.canHide = false
         panel.isReleasedWhenClosed = false
         panel.backgroundColor = .black
