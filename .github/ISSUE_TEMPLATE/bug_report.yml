@@ -1,0 +1,39 @@
+name: Bug report
+description: Something isn't working, or Sightline lost your place
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. If it lost your place, include the lines of the script around it and what you said.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Sightline version
+      description: Shown in Settings › Updates.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "macOS 26.1"
+    validations:
+      required: true
+  - type: input
+    id: gear
+    attributes:
+      label: Teleprompter, pedal, and microphone
+      description: Whichever ones the problem involves.
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Homebrew
+        - DMG from GitHub Releases
+        - Built from source
