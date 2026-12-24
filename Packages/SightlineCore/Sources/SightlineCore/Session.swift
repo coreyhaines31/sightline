@@ -37,7 +37,8 @@ public struct Session: Codable, Identifiable, Equatable, Sendable {
         self.date = date
     }
 
-    /// The speaker was moved to a word by a command, a pedal, or a click.
+    /// The speaker was moved to a word by a command, a pedal, or a click, or resumed there after a voice
+    /// pause. Time between the last word heard and this belongs to neither read, so cuts leave it out.
     public mutating func jump(to position: Int, at time: Double) {
         begin(at: position, time: time)
     }

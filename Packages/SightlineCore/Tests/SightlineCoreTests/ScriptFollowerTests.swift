@@ -123,6 +123,27 @@ final class ScriptFollowerTests: XCTestCase {
         XCTAssertEqual(follower.script.words[follower.position].key, "the")
     }
 
+    func testAVoicePauseHoldsThePlaceUntilResumed() {
+        var follower = follower(at: "chances")
+        XCTAssertNil(follower.hear("prompter resume"), "Nothing to resume")
+        XCTAssertEqual(follower.hear("prompter pause"), .pause)
+        XCTAssertNil(follower.hear("chances are you built this little guy"))
+        XCTAssertNil(follower.hear("prompter pause"))
+        XCTAssertEqual(nextWord(follower), "chances")
+        XCTAssertNil(follower.hear("prompter", at: 60))
+        XCTAssertEqual(follower.hear("resume", at: 63), .resume)
+        XCTAssertNil(follower.hear("chances are you"))
+        XCTAssertEqual(nextWord(follower), "built")
+    }
+
+    func testOtherCommandsWorkDuringAVoicePauseWithoutEndingIt() {
+        var follower = follower(at: "chances")
+        _ = follower.hear("prompter pause")
+        XCTAssertEqual(follower.hear("prompter back"), .back)
+        XCTAssertNil(follower.hear("let's make sure"))
+        XCTAssertEqual(nextWord(follower), "lets")
+    }
+
     func testScriptedWordsAreNotCommands() {
         var follower = ScriptFollower(script: ScriptText("Say prompter back to rewind. Then write a prompt. Next, run it."))
         XCTAssertNil(follower.hear("say prompter back"))

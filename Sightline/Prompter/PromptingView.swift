@@ -87,14 +87,14 @@ struct PromptingView: View {
         case .scrolling: "Scrolling"
         case .countdown: "Get ready"
         case .starting, .downloading: "Starting"
-        case .paused: "Paused"
+        case .paused, .held: "Paused"
         case .voiceOff: "Voice off"
         }
     }
 
     private var voice: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if model.status == .listening {
+            if model.status == .listening || model.status == .held {
                 LevelMeter(level: model.level, segments: 24, cautionFrom: 19, stopFrom: 23)
             }
             Text(message)
@@ -113,6 +113,7 @@ struct PromptingView: View {
         case .downloading: return "Downloading Apple’s speech model. This happens once."
         case .listening: return model.transcript.isEmpty ? "Say “prompter back” or “prompter top”" : model.transcript
         case .starting: return "Starting the microphone…"
+        case .held: return "Say “prompter resume”"
         case .paused:
             let isAtEnd = model.follower.position == script.words.count
             return isAtEnd ? "That’s the end. Press Top to go again." : "Press Space to continue"
@@ -127,13 +128,18 @@ struct PromptingView: View {
             key("Top", "arrow.up.to.line", .top, help: "Back to the top (Home)")
             key("Back", "backward.fill", .back, help: "Back a sentence (←)")
             if model.status.isStopped {
-                key(model.settings.scrollMode == .voice ? "Listen" : "Scroll", "play.fill", .pause, help: "Continue (Space)")
+                key(continueTitle, "play.fill", .pause, help: "Continue (Space)")
             } else {
                 key("Pause", "pause.fill", .pause, help: "Pause (Space)")
             }
             key("Skip", "forward.fill", .next, help: "Skip a sentence (→)")
         }
         .fixedSize()
+    }
+
+    private var continueTitle: String {
+        if model.status == .held { return "Resume" }
+        return model.settings.scrollMode == .voice ? "Listen" : "Scroll"
     }
 
     private func key(_ title: String, _ symbol: String, _ action: PedalAction, help: String) -> some View {

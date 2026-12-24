@@ -1,7 +1,7 @@
 import Foundation
 
 public enum PrompterCommand: String, CaseIterable, Codable, Sendable {
-    case top, back, next, rolling
+    case top, back, next, rolling, pause, resume
 }
 
 /// Tracks where the speaker is in a script from a stream of imperfect transcripts.
@@ -9,6 +9,8 @@ public struct ScriptFollower: Sendable {
     public let script: ScriptText
     /// Index of the next word to say. Equals `script.words.count` at the end.
     public private(set) var position = 0
+    /// Paused by voice: speech no longer moves the position, but commands still work.
+    public private(set) var isPaused = false
 
     private static let tailLength = 8
     private static let window = 60
@@ -37,6 +39,8 @@ public struct ScriptFollower: Sendable {
         case .back: jump(to: script.sentenceStart(before: position))
         case .next: jump(to: script.sentenceStart(after: position))
         case .rolling: break
+        case .pause: isPaused = true
+        case .resume: isPaused = false
         }
     }
 
@@ -49,7 +53,7 @@ public struct ScriptFollower: Sendable {
             perform(command)
             return command
         }
-        follow(heard)
+        if !isPaused { follow(heard) }
         return nil
     }
 
@@ -134,7 +138,8 @@ public struct ScriptFollower: Sendable {
             return nil
         }
         guard let word = sinceWake.last, let command = PrompterCommand(rawValue: word),
-              sinceWake.dropLast().allSatisfy(Self.fillers.contains) else { return nil }
+              sinceWake.dropLast().allSatisfy(Self.fillers.contains),
+              command != (isPaused ? .pause : .resume) else { return nil }
         // The speaker may be reading these words from the script.
         let nearby = script.words[max(0, position - 5)..<min(script.words.count, position + 15)].map(\.key)
         let isScripted = nearby.indices.contains { nearby[$0].hasPrefix("prompt") && nearby[$0...].prefix(4).contains(word) }

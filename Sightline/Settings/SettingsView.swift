@@ -37,6 +37,7 @@ struct SettingsView: View {
                 LabeledContent("“Prompter back”", value: "Rereads the sentence")
                 LabeledContent("“Prompter next”", value: "Skips the sentence")
                 LabeledContent("“Prompter top”", value: "Starts over")
+                LabeledContent("“Prompter pause”", value: "Waits for “prompter resume”")
                 LabeledContent("“Prompter rolling”", value: "Marks when your camera started")
                 Text("Your voice is recognized on this Mac. Audio is never saved or sent anywhere.")
                     .font(.callout).foregroundStyle(.secondary)

@@ -72,6 +72,20 @@ final class CutListTests: XCTestCase {
         XCTAssertGreaterThan(CutList(session).clips[1].start, 4)
     }
 
+    func testAPauseInTheMiddleOfALineIsCutOut() {
+        var session = session()
+        read(0..<6, from: 0, into: &session)
+        session.jump(to: 6, at: 60)
+        read(6..<17, from: 60, into: &session)
+        let cuts = CutList(session)
+        XCTAssertEqual(cuts.clips.map(\.words), [0..<6, 6..<17])
+        XCTAssertEqual(cuts.clips.map(\.take), [1, 1])
+        XCTAssertEqual(cuts.clips[0].end, 3.4, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(cuts.clips[1].start, 60)
+        XCTAssertLessThan(cuts.duration, 10)
+        XCTAssertEqual(cuts.missed, [])
+    }
+
     func testSkippedLinesAreReportedAsMissed() {
         var session = session()
         read(0..<4, from: 0, into: &session)

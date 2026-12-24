@@ -8,10 +8,12 @@ final class AppModel {
         case starting, downloading, listening
         case countdown(Int), scrolling
         case paused, voiceOff(String)
+        /// Paused by voice. The microphone stays on to hear "prompter resume".
+        case held
 
         var isStopped: Bool {
             switch self {
-            case .paused, .voiceOff: true
+            case .paused, .voiceOff, .held: true
             default: false
             }
         }
@@ -25,7 +27,9 @@ final class AppModel {
             UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: "settings")
             if isPrompting, settings.pedal != oldValue.pedal { claimPedal() }
             if settings.displayID != oldValue.displayID { refreshDisplays() }
-            if isPrompting, settings.scrollMode != oldValue.scrollMode, !status.isStopped { run() }
+            if isPrompting, settings.scrollMode != oldValue.scrollMode {
+                if status == .held { pause() } else if !status.isStopped { run() }
+            }
             updateWindow()
         }
     }
@@ -67,29 +71,6 @@ final class AppModel {
         refreshDisplays()
     }
 
-    // MARK: - Scripts
-
-    var selectedScript: Script? { library.scripts.first { $0.id == selection } }
-
-    func addScript() {
-        let blank = library.scripts.first { $0.text.isEmpty && $0.name == nil }
-        selection = (blank ?? library.add()).id
-        showsCuts = false
-    }
-
-    func importFiles(_ urls: [URL]) {
-        if let script = library.importFiles(urls) {
-            selection = script.id
-            showsCuts = false
-        }
-    }
-
-    func delete(_ script: Script) {
-        let index = library.scripts.firstIndex(of: script) ?? 0
-        library.delete(script)
-        if selection == script.id { selection = library.scripts[min(index, library.scripts.count - 1)].id }
-    }
-
     // MARK: - Teleprompter display
 
     /// The chosen display. Nil when it is unplugged or this Mac has only one display.
@@ -103,7 +84,7 @@ final class AppModel {
     var cue: PrompterCue {
         switch status {
         case .countdown(let count): .countdown(count)
-        case .paused, .voiceOff: .paused
+        case .paused, .voiceOff, .held: .paused
         case .starting, .downloading, .listening, .scrolling: .live
         }
     }
@@ -173,11 +154,12 @@ final class AppModel {
         case .top: move(.top)
         case .rolling: move(.rolling)
         case .pause:
-            if status.isStopped {
+            if status == .held {
+                move(.resume)
+            } else if status.isStopped {
                 run()
             } else {
-                halt()
-                status = .paused
+                pause()
             }
         }
     }
@@ -211,19 +193,15 @@ final class AppModel {
     }
 
     private func didPerform(_ command: PrompterCommand?) {
-        if command == .rolling {
-            session?.rolledAt = clock
-        } else {
+        switch command {
+        case .rolling: session?.rolledAt = clock
+        case .pause: status = .held
+        default:
+            if command == .resume { status = .listening }
             session?.jump(to: follower.position, at: clock)
         }
         transcript = ""
-        lastAction = switch command {
-        case .top: "Back to top"
-        case .back: "Back"
-        case .next: "Skipped"
-        case .rolling: "Camera rolling"
-        case nil: nil
-        }
+        lastAction = command.flatMap(Self.confirmation)
         actionReset?.cancel()
         actionReset = Task {
             try? await Task.sleep(for: .seconds(2))
@@ -231,13 +209,34 @@ final class AppModel {
         }
     }
 
+    private static func confirmation(of command: PrompterCommand) -> String? {
+        switch command {
+        case .top: "Back to top"
+        case .back: "Back"
+        case .next: "Skipped"
+        case .rolling: "Camera rolling"
+        case .resume: "Resumed"
+        case .pause: nil  // The status says so for as long as it lasts.
+        }
+    }
+
     private func run() {
         halt()
         transcript = ""
+        if follower.isPaused {
+            // Voice stopped working, or steady scrolling was chosen, during a voice pause.
+            follower.perform(.resume)
+            session?.jump(to: follower.position, at: clock)
+        }
         switch settings.scrollMode {
         case .voice: listen()
         case .steady: scrollSteadily()
         }
+    }
+
+    private func pause() {
+        halt()
+        status = .paused
     }
 
     private func halt() {
@@ -277,6 +276,31 @@ final class AppModel {
 
     private func claimPedal() {
         unavailablePedals = pedalKeys.register(settings.pedal)
+    }
+}
+
+// MARK: - Scripts
+
+extension AppModel {
+    var selectedScript: Script? { library.scripts.first { $0.id == selection } }
+
+    func addScript() {
+        let blank = library.scripts.first { $0.text.isEmpty && $0.name == nil }
+        selection = (blank ?? library.add()).id
+        showsCuts = false
+    }
+
+    func importFiles(_ urls: [URL]) {
+        if let script = library.importFiles(urls) {
+            selection = script.id
+            showsCuts = false
+        }
+    }
+
+    func delete(_ script: Script) {
+        let index = library.scripts.firstIndex(of: script) ?? 0
+        library.delete(script)
+        if selection == script.id { selection = library.scripts[min(index, library.scripts.count - 1)].id }
     }
 }
 
