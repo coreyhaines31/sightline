@@ -3,7 +3,7 @@ import SightlineCore
 import SwiftUI
 
 enum PrompterCue: Equatable {
-    case live, paused, countdown(Int)
+    case live, noSound, paused, countdown(Int)
 }
 
 /// Draws the script as the teleprompter shows it. The desk preview uses the same view scaled down,
@@ -164,6 +164,23 @@ final class PrompterCanvasView: NSView {
         gradient?.draw(in: CGRect(x: 0, y: 0, width: canvasSize.width, height: fade), angle: 90)
         gradient?.draw(in: CGRect(x: 0, y: canvasSize.height - fade, width: canvasSize.width, height: fade), angle: -90)
         if case .countdown(let count) = cue { draw(count: count) }
+        if cue == .noSound { drawNoSound() }
+    }
+
+    /// At the bottom edge, away from the line being read.
+    private func drawNoSound() {
+        let height = canvasSize.height * 0.085
+        let text = NSAttributedString(string: "No sound. Check your microphone.", attributes: [
+            .font: NSFont.systemFont(ofSize: height * 0.5, weight: .semibold), .foregroundColor: NSColor.black
+        ])
+        let size = text.size()
+        let banner = CGRect(
+            x: (canvasSize.width - size.width) / 2 - height * 0.5, y: canvasSize.height - height * 1.4,
+            width: size.width + height, height: height
+        )
+        NSColor.sightline.setFill()
+        NSBezierPath(roundedRect: banner, xRadius: height / 2, yRadius: height / 2).fill()
+        text.draw(at: CGPoint(x: banner.midX - size.width / 2, y: banner.midY - size.height / 2))
     }
 
     private func draw(count: Int) {

@@ -38,4 +38,16 @@ final class TranscriptMemoryTests: XCTestCase {
         XCTAssertNil(memory.receive("it's amazing", end: 1, isFinal: true))
         XCTAssertEqual(memory.receive("it's amazing", end: 4, isFinal: false), "it's amazing")
     }
+
+    func testWordsThatArriveOnlyAsFinalAreReportedOnce() {
+        var memory = TranscriptMemory()
+        _ = memory.receive("it's amazing prompter", end: 2, isFinal: false)
+        XCTAssertNil(memory.receive("it's amazing prompter", end: 3, isFinal: true))
+        XCTAssertEqual(memory.receive("top", end: 6, isFinal: true), "top")
+        memory.forgetReported()
+        XCTAssertEqual(memory.receive("you've built", end: 7, isFinal: false), "you've built")
+        memory.forget(until: 9)
+        XCTAssertNil(memory.receive("you've built", end: 7.5, isFinal: true))
+        XCTAssertNil(memory.receive("an agent", end: 10, spokenAt: 8.5, isFinal: true), "Spoken before the pedal press")
+    }
 }

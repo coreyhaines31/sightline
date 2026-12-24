@@ -14,8 +14,16 @@ public struct TranscriptMemory {
     public init() {}
 
     /// Returns the remembered words, or nil when the result adds nothing to follow.
-    public mutating func receive(_ text: String, end: Double, isFinal: Bool) -> String? {
+    /// - Parameters:
+    ///   - end: Where the result's audio ends, which for a final result includes the silence after it.
+    ///   - spokenAt: When its last word was spoken.
+    public mutating func receive(_ text: String, end: Double, spokenAt: Double? = nil, isFinal: Bool) -> String? {
         let received = text.split(whereSeparator: \.isWhitespace).map { $0.lowercased() }
+        if isFinal, words.isEmpty, lastForgotten.isEmpty, (spokenAt ?? end) > forgottenUntil {
+            // A short word after a pause can arrive only as final, with no earlier result.
+            self.end = end
+            return received.isEmpty ? nil : received.joined(separator: " ")
+        }
         if isFinal {
             // Later results leave these words out. They were already reported, so there is nothing new here.
             words.removeFirst(min(received.count, words.count))

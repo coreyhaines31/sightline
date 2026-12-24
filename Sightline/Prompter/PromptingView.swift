@@ -35,7 +35,7 @@ struct PromptingView: View {
     private var deck: some View {
         Fascia(nameplate: plate, isLit: !model.status.isStopped) {
             Tape(Double(model.follower.position) / Double(max(1, script.words.count)))
-            if case .voiceOff(let problem) = model.status {
+            if let problem {
                 // A row of its own: squeezed beside the keys, it would wrap until the deck outgrew the window.
                 Text(problem)
                     .foregroundStyle(theme.stop)
@@ -76,6 +76,15 @@ struct PromptingView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private var problem: String? {
+        if case .voiceOff(let problem) = model.status { return problem }
+        guard model.hearsNothing else { return nil }
+        return """
+            No sound from \(model.microphoneName). Check that it’s on, or choose another in \
+            System Settings › Sound › Input.
+            """
+    }
+
     private var remaining: Double {
         let speed = model.settings.scrollMode == .steady ? model.settings.steadySpeed : Pace.defaultWordsPerMinute
         return Pace.seconds(forWords: script.words.count - model.follower.position, at: speed)
@@ -87,14 +96,14 @@ struct PromptingView: View {
         case .scrolling: "Scrolling"
         case .countdown: "Get ready"
         case .starting, .downloading: "Starting"
-        case .paused: "Paused"
+        case .paused, .held: "Paused"
         case .voiceOff: "Voice off"
         }
     }
 
     private var voice: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if model.status == .listening {
+            if model.status == .listening || model.status == .held {
                 LevelMeter(level: model.level, segments: 24, cautionFrom: 19, stopFrom: 23)
             }
             Text(message)
@@ -113,6 +122,7 @@ struct PromptingView: View {
         case .downloading: return "Downloading Apple’s speech model. This happens once."
         case .listening: return model.transcript.isEmpty ? "Say “prompter back” or “prompter top”" : model.transcript
         case .starting: return "Starting the microphone…"
+        case .held: return "Say “prompter resume”"
         case .paused:
             let isAtEnd = model.follower.position == script.words.count
             return isAtEnd ? "That’s the end. Press Top to go again." : "Press Space to continue"
@@ -127,13 +137,18 @@ struct PromptingView: View {
             key("Top", "arrow.up.to.line", .top, help: "Back to the top (Home)")
             key("Back", "backward.fill", .back, help: "Back a sentence (←)")
             if model.status.isStopped {
-                key(model.settings.scrollMode == .voice ? "Listen" : "Scroll", "play.fill", .pause, help: "Continue (Space)")
+                key(continueTitle, "play.fill", .pause, help: "Continue (Space)")
             } else {
                 key("Pause", "pause.fill", .pause, help: "Pause (Space)")
             }
             key("Skip", "forward.fill", .next, help: "Skip a sentence (→)")
         }
         .fixedSize()
+    }
+
+    private var continueTitle: String {
+        if model.status == .held { return "Resume" }
+        return model.settings.scrollMode == .voice ? "Listen" : "Scroll"
     }
 
     private func key(_ title: String, _ symbol: String, _ action: PedalAction, help: String) -> some View {

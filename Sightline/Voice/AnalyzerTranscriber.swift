@@ -5,7 +5,7 @@ import Speech
 /// macOS 26 and later: Apple's `SpeechAnalyzer`, which reports words with their times.
 @available(macOS 26, *)
 final class AnalyzerTranscriber: Transcriber {
-    var onTranscript: (String) -> Void = { _ in }
+    var onTranscript: (String, Double) -> Void = { _, _ in }
     var onFailure: (String) -> Void = { _ in }
 
     private var analyzer: SpeechAnalyzer?
@@ -19,7 +19,7 @@ final class AnalyzerTranscriber: Transcriber {
         }
         let module = DictationTranscriber(
             locale: locale, contentHints: [], transcriptionOptions: [],
-            reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: []
+            reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange]
         )
         do {
             if let download = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
@@ -49,9 +49,12 @@ final class AnalyzerTranscriber: Transcriber {
             do {
                 for try await result in module.results {
                     guard let self, !Task.isCancelled else { return }
+                    let end = result.range.end.seconds
+                    // The result's own end can be seconds after the last word, once it is final.
+                    let spokenAt = result.text.runs.compactMap(\.audioTimeRange).last?.end.seconds ?? end
                     if let heard = memory.receive(
-                        String(result.text.characters), end: result.range.end.seconds, isFinal: result.isFinal
-                    ) { onTranscript(heard) }
+                        String(result.text.characters), end: end, spokenAt: spokenAt, isFinal: result.isFinal
+                    ) { onTranscript(heard, spokenAt) }
                 }
             } catch {
                 if !Task.isCancelled {

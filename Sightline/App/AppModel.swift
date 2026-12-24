@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Observation
 import SightlineCore
 
@@ -8,10 +9,12 @@ final class AppModel {
         case starting, downloading, listening
         case countdown(Int), scrolling
         case paused, voiceOff(String)
+        /// Paused by voice. The microphone stays on to hear "prompter resume".
+        case held
 
         var isStopped: Bool {
             switch self {
-            case .paused, .voiceOff: true
+            case .paused, .voiceOff, .held: true
             default: false
             }
         }
@@ -25,7 +28,9 @@ final class AppModel {
             UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: "settings")
             if isPrompting, settings.pedal != oldValue.pedal { claimPedal() }
             if settings.displayID != oldValue.displayID { refreshDisplays() }
-            if isPrompting, settings.scrollMode != oldValue.scrollMode, !status.isStopped { run() }
+            if isPrompting, settings.scrollMode != oldValue.scrollMode {
+                if status == .held { pause() } else if !status.isStopped { run() }
+            }
             updateWindow()
         }
     }
@@ -37,6 +42,8 @@ final class AppModel {
     private(set) var transcript = ""
     private(set) var lastAction: String?
     private(set) var level = 0.0
+    /// Listening, but the microphone has been silent for a while.
+    private(set) var hearsNothing = false { didSet { if hearsNothing != oldValue { updateWindow() } } }
     private(set) var unavailablePedals: [PedalAction] = []
     private(set) var session: Session?
     private(set) var startedAt = Date.now
@@ -47,17 +54,25 @@ final class AppModel {
     private var awake: NSObjectProtocol?
     private var actionReset: Task<Void, Never>?
     private var steadyScroll: Task<Void, Never>?
+    private var silence = SilenceDetector(since: 0)
+    private var silenceWatch: Task<Void, Never>?
 
     init() {
         settings = UserDefaults.standard.data(forKey: "settings")
             .flatMap { try? JSONDecoder().decode(PrompterSettings.self, from: $0) } ?? PrompterSettings()
         selection = library.scripts.first?.id
 
-        listener.onTranscript = { [weak self] in self?.hear($0) }
-        listener.onLevel = { [weak self] in self?.level = $0 }
-        listener.onReady = { [weak self] in self?.status = .listening }
+        listener.onTranscript = { [weak self] in self?.hear($0, spokenAt: $1) }
+        listener.onLevel = { [weak self] in self?.receive(decibels: $0) }
+        listener.onReady = { [weak self] in
+            self?.status = .listening
+            self?.watchForSilence()
+        }
         listener.onDownload = { [weak self] in self?.status = .downloading }
-        listener.onFailure = { [weak self] in self?.status = .voiceOff($0) }
+        listener.onFailure = { [weak self] in
+            self?.stopWatchingForSilence()
+            self?.status = .voiceOff($0)
+        }
         pedalKeys.onPress = { [weak self] in self?.perform($0) }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -65,29 +80,6 @@ final class AppModel {
             MainActor.assumeIsolated { self?.refreshDisplays() }
         }
         refreshDisplays()
-    }
-
-    // MARK: - Scripts
-
-    var selectedScript: Script? { library.scripts.first { $0.id == selection } }
-
-    func addScript() {
-        let blank = library.scripts.first { $0.text.isEmpty && $0.name == nil }
-        selection = (blank ?? library.add()).id
-        showsCuts = false
-    }
-
-    func importFiles(_ urls: [URL]) {
-        if let script = library.importFiles(urls) {
-            selection = script.id
-            showsCuts = false
-        }
-    }
-
-    func delete(_ script: Script) {
-        let index = library.scripts.firstIndex(of: script) ?? 0
-        library.delete(script)
-        if selection == script.id { selection = library.scripts[min(index, library.scripts.count - 1)].id }
     }
 
     // MARK: - Teleprompter display
@@ -103,7 +95,8 @@ final class AppModel {
     var cue: PrompterCue {
         switch status {
         case .countdown(let count): .countdown(count)
-        case .paused, .voiceOff: .paused
+        case .paused, .voiceOff, .held: .paused
+        case .listening where hearsNothing: .noSound
         case .starting, .downloading, .listening, .scrolling: .live
         }
     }
@@ -173,11 +166,12 @@ final class AppModel {
         case .top: move(.top)
         case .rolling: move(.rolling)
         case .pause:
-            if status.isStopped {
+            if status == .held {
+                move(.resume)
+            } else if status.isStopped {
                 run()
             } else {
-                halt()
-                status = .paused
+                pause()
             }
         }
     }
@@ -199,9 +193,9 @@ final class AppModel {
         listener.forgetAudio()
     }
 
-    private func hear(_ text: String) {
+    private func hear(_ text: String, spokenAt time: Double) {
         transcript = text
-        guard let command = follower.hear(text) else {
+        guard let command = follower.hear(text, at: time) else {
             session?.follow(to: follower.position, in: follower.script, at: clock)
             return
         }
@@ -211,19 +205,20 @@ final class AppModel {
     }
 
     private func didPerform(_ command: PrompterCommand?) {
-        if command == .rolling {
-            session?.rolledAt = clock
-        } else {
+        switch command {
+        case .rolling: session?.rolledAt = clock
+        case .pause:
+            status = .held
+            stopWatchingForSilence()  // People go quiet on purpose here.
+        default:
+            if command == .resume {
+                status = .listening
+                watchForSilence()
+            }
             session?.jump(to: follower.position, at: clock)
         }
         transcript = ""
-        lastAction = switch command {
-        case .top: "Back to top"
-        case .back: "Back"
-        case .next: "Skipped"
-        case .rolling: "Camera rolling"
-        case nil: nil
-        }
+        lastAction = command.flatMap(Self.confirmation)
         actionReset?.cancel()
         actionReset = Task {
             try? await Task.sleep(for: .seconds(2))
@@ -231,23 +226,46 @@ final class AppModel {
         }
     }
 
+    private static func confirmation(of command: PrompterCommand) -> String? {
+        switch command {
+        case .top: "Back to top"
+        case .back: "Back"
+        case .next: "Skipped"
+        case .rolling: "Camera rolling"
+        case .resume: "Resumed"
+        case .pause: nil  // The status says so for as long as it lasts.
+        }
+    }
+
     private func run() {
         halt()
         transcript = ""
+        if follower.isPaused {
+            // Voice stopped working, or steady scrolling was chosen, during a voice pause.
+            follower.perform(.resume)
+            session?.jump(to: follower.position, at: clock)
+        }
         switch settings.scrollMode {
         case .voice: listen()
         case .steady: scrollSteadily()
         }
     }
 
+    private func pause() {
+        halt()
+        status = .paused
+    }
+
     private func halt() {
         listener.stop()
+        stopWatchingForSilence()
         steadyScroll?.cancel()
         steadyScroll = nil
     }
 
     private func listen() {
         status = .starting
+        follower.beginListening()
         // Bias recognition toward the script's names and jargon. Apple recommends at most 100 phrases.
         var seen = Set<String>()
         let vocabulary = follower.script.words.map(\.key).filter { $0.count > 5 && seen.insert($0).inserted }
@@ -276,6 +294,63 @@ final class AppModel {
 
     private func claimPedal() {
         unavailablePedals = pedalKeys.register(settings.pedal)
+    }
+}
+
+// MARK: - Microphone level
+
+extension AppModel {
+    /// The microphone macOS is using.
+    var microphoneName: String { AVCaptureDevice.default(for: .audio)?.localizedName ?? "your microphone" }
+
+    private func receive(decibels: Double) {
+        // Map -50 dB...0 dB to 0...1.
+        level = max(0, min(1, (decibels + 50) / 50))
+        silence.receive(decibels: decibels, at: clock)
+        if hearsNothing, !silence.isSilent(at: clock) { hearsNothing = false }
+    }
+
+    private func watchForSilence() {
+        stopWatchingForSilence()
+        silence = SilenceDetector(since: clock)
+        silenceWatch = Task {
+            while true {
+                try? await Task.sleep(for: .seconds(0.25))
+                if Task.isCancelled { return }
+                hearsNothing = silence.isSilent(at: clock)
+            }
+        }
+    }
+
+    private func stopWatchingForSilence() {
+        silenceWatch?.cancel()
+        silenceWatch = nil
+        hearsNothing = false
+    }
+}
+
+// MARK: - Scripts
+
+extension AppModel {
+    var selectedScript: Script? { library.scripts.first { $0.id == selection } }
+
+    func addScript() {
+        let blank = library.scripts.first { $0.text.isEmpty && $0.name == nil }
+        selection = (blank ?? library.add()).id
+        showsCuts = false
+    }
+
+    func importFiles(_ urls: [URL]) {
+        if let script = library.importFiles(urls) {
+            selection = script.id
+            showsCuts = false
+        }
+    }
+
+    func delete(_ script: Script) {
+        let index = library.scripts.firstIndex(of: script) ?? 0
+        library.delete(script)
+        if selection == script.id { selection = library.scripts[min(index, library.scripts.count - 1)].id }
     }
 }
 

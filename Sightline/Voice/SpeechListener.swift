@@ -3,8 +3,9 @@ import AVFoundation
 /// Turns speech into text on this Mac, never on a server.
 @MainActor
 protocol Transcriber: AnyObject {
-    /// What was said since the last command or jump. Words may drop off the front as time passes.
-    var onTranscript: (String) -> Void { get set }
+    /// What was said since the last command or jump, and when its last word was spoken, in seconds on a
+    /// clock that is steady until the next `start`. Words may drop off the front as time passes.
+    var onTranscript: (String, Double) -> Void { get set }
     var onFailure: (String) -> Void { get set }
 
     /// Gets ready to listen and returns where the microphone's audio goes.
@@ -29,7 +30,8 @@ struct SpeechError: LocalizedError {
 /// Runs the microphone and hands it to the best transcriber this Mac has.
 @MainActor
 final class SpeechListener {
-    var onTranscript: (String) -> Void = { _ in }
+    var onTranscript: (String, Double) -> Void = { _, _ in }
+    /// The microphone's level, in decibels below full scale.
     var onLevel: (Double) -> Void = { _ in }
     var onReady: () -> Void = {}
     var onDownload: () -> Void = {}
@@ -82,7 +84,7 @@ final class SpeechListener {
         sink = nil
         transcriber?.stop()
         transcriber = nil
-        onLevel(0)
+        onLevel(-.infinity)
     }
 
     func forgetTranscript() { transcriber?.forgetTranscript() }
@@ -105,8 +107,8 @@ final class SpeechListener {
         _ transcriber: any Transcriber, hints: [String], run current: Int
     ) async throws -> any AudioSink {
         self.transcriber = transcriber
-        transcriber.onTranscript = { [weak self] text in
-            if let self, current == self.run { self.onTranscript(text) }
+        transcriber.onTranscript = { [weak self] text, time in
+            if let self, current == self.run { self.onTranscript(text, time) }
         }
         transcriber.onFailure = { [weak self] in self?.fail($0, run: current) }
         let sink = try await transcriber.start(hints: hints, onDownload: { if current == run { onDownload() } })
@@ -146,8 +148,7 @@ final class SpeechListener {
             guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
             let count = Int(buffer.frameLength)
             let power = (0..<count).reduce(Float(0)) { $0 + samples[$1] * samples[$1] } / Float(count)
-            // Map -50 dB...0 dB to 0...1.
-            onLevel(Double(max(0, min(1, (10 * log10(max(power, 1e-9)) + 50) / 50))))
+            onLevel(Double(10 * log10(power)))
         }
     }
 

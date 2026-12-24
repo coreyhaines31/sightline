@@ -64,9 +64,15 @@ If the text looks backwards in the glass, turn off **Mirror text** in Settings. 
 | "Prompter next" | → | Skips a sentence |
 | "Prompter top" | Home | Starts over |
 | "Prompter rolling" | R | Marks when your camera started |
-| | Space | Pauses or resumes |
+| "Prompter pause" | | Holds your place, and keeps listening for "prompter resume" |
+| "Prompter resume" | Space | Carries on from there |
+| | Space | Pauses with the microphone off, or resumes |
+
+You can pause for up to about three seconds between "prompter" and the rest. Time spent in a voice pause is left out of Cuts.
 
 You can also just start the line again, click any word in the preview, or click a section.
+
+If your microphone goes silent for a few seconds, such as when it's muted, a warning appears on the glass and on your desk.
 
 ## Foot pedal
 

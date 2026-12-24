@@ -1,6 +1,11 @@
 @testable import SightlineCore
 import XCTest
 
+private extension ScriptFollower {
+    /// For tests where time doesn't matter.
+    mutating func hear(_ transcript: String) -> PrompterCommand? { hear(transcript, at: 0) }
+}
+
 final class ScriptFollowerTests: XCTestCase {
     private let script = ScriptText("""
     You’ve built an agent. It’s amazing. [smile at camera]
@@ -78,6 +83,64 @@ final class ScriptFollowerTests: XCTestCase {
     func testAGarbledRepeatOfAnEarlierCommandDoesNotRunItAgain() {
         var follower = follower(at: "lets")
         XCTAssertNil(follower.hear("prompter back let's prompter back let"))
+        XCTAssertEqual(nextWord(follower), "lets")
+    }
+
+    func testACommandSurvivesAPauseThatMakesPrompterFinal() {
+        // The transcriber starts over after making words final, so "prompter" is gone from the second result.
+        var follower = follower(at: "maybe")
+        XCTAssertNil(follower.hear("chat with it maybe prompter", at: 10))
+        XCTAssertNil(follower.hear("to", at: 12.8))
+        XCTAssertEqual(follower.hear("to the top", at: 13), .top)
+        XCTAssertEqual(follower.position, 0)
+        XCTAssertNil(follower.hear("next", at: 13.5), "One wake word gives one command")
+    }
+
+    func testAPauseAfterPrompterExpires() {
+        var follower = follower(at: "chances")
+        XCTAssertNil(follower.hear("prompter", at: 10))
+        XCTAssertNil(follower.hear("back", at: 15))
+        XCTAssertEqual(nextWord(follower), "chances")
+    }
+
+    func testOtherSpeechOrAPedalPressEndsTheWaitForACommand() {
+        var follower = follower(at: "chances")
+        XCTAssertNil(follower.hear("prompter", at: 10))
+        XCTAssertNil(follower.hear("sorry about that next", at: 11))
+        XCTAssertNil(follower.hear("next", at: 11.5))
+        XCTAssertNil(follower.hear("prompter um", at: 20))
+        XCTAssertNil(follower.hear("next", at: 21))
+        XCTAssertNil(follower.hear("prompter", at: 30))
+        follower.perform(.back)
+        XCTAssertNil(follower.hear("top", at: 31))
+        XCTAssertEqual(nextWord(follower), "lets")
+    }
+
+    func testTeleprompterIsNotTheWakeWord() {
+        var follower = ScriptFollower(script: ScriptText("I read from a teleprompter. Next, the camera."))
+        XCTAssertNil(follower.hear("i read from a tele prompter", at: 0))
+        XCTAssertNil(follower.hear("next", at: 1))
+        XCTAssertEqual(follower.script.words[follower.position].key, "the")
+    }
+
+    func testAVoicePauseHoldsThePlaceUntilResumed() {
+        var follower = follower(at: "chances")
+        XCTAssertNil(follower.hear("prompter resume"), "Nothing to resume")
+        XCTAssertEqual(follower.hear("prompter pause"), .pause)
+        XCTAssertNil(follower.hear("chances are you built this little guy"))
+        XCTAssertNil(follower.hear("prompter pause"))
+        XCTAssertEqual(nextWord(follower), "chances")
+        XCTAssertNil(follower.hear("prompter", at: 60))
+        XCTAssertEqual(follower.hear("resume", at: 63), .resume)
+        XCTAssertNil(follower.hear("chances are you"))
+        XCTAssertEqual(nextWord(follower), "built")
+    }
+
+    func testOtherCommandsWorkDuringAVoicePauseWithoutEndingIt() {
+        var follower = follower(at: "chances")
+        _ = follower.hear("prompter pause")
+        XCTAssertEqual(follower.hear("prompter back"), .back)
+        XCTAssertNil(follower.hear("let's make sure"))
         XCTAssertEqual(nextWord(follower), "lets")
     }
 
