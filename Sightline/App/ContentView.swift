@@ -21,7 +21,7 @@ struct ContentView: View {
                     EditorView(model: model)
                 }
             }
-            .navigationTitle(model.selectedScript?.title ?? "Sightline")
+            .navigationTitle(model.selectedScript?.title ?? "Say The Lines")
             .toolbar { toolbar }
         }
         .dropDestination(for: URL.self) { urls, _ in

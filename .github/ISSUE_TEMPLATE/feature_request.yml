@@ -1,5 +1,5 @@
 name: Idea
-description: Suggest something Sightline should do
+description: Suggest something Say The Lines should do
 labels: [enhancement]
 body:
   - type: textarea
@@ -13,4 +13,4 @@ body:
     id: idea
     attributes:
       label: What would help?
-      description: How you'd like Sightline to handle it, if you have an idea.
+      description: How you'd like Say The Lines to handle it, if you have an idea.

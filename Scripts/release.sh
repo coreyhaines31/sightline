@@ -17,7 +17,7 @@ VERSION="${1:?usage: Scripts/release.sh <version>}"
 TEAM_ID="${TEAM_ID:-KPQU8X839X}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-midnightoil-notary}"
 REPO="coreyhaines31/sightline"
-APP_NAME="Sightline"
+APP_NAME="Say The Lines"
 
 cd "$(dirname "$0")/.."
 [ "$(git branch --show-current)" = main ] || { echo "Release from main." >&2; exit 1; }
@@ -84,7 +84,7 @@ xcrun notarytool submit "$BUILD/app.zip" "${NOTARY_ARGS[@]}" --wait
 xcrun stapler staple "$APP"
 
 echo "▶ Building the DMG"
-DMG="$BUILD/Sightline-$VERSION.dmg"
+DMG="$BUILD/SayTheLines-$VERSION.dmg"
 STAGE="$BUILD/dmg"
 mkdir -p "$STAGE" && cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO -quiet "$DMG"
@@ -116,10 +116,10 @@ mkdir -p "$BUILD/appcast" && cp "$DMG" "$BUILD/appcast/"
   "$BUILD/appcast"
 
 echo "▶ Publishing GitHub release v$VERSION"
-# A copy without the version in its name, so releases/latest/download/Sightline.dmg always works
+# A copy without the version in its name, so releases/latest/download/SayTheLines.dmg always works
 # for install scripts and AI agents.
-cp "$DMG" "$BUILD/Sightline.dmg"
-gh release create "v$VERSION" "$DMG" "$BUILD/Sightline.dmg" "$BUILD/appcast/appcast.xml" \
+cp "$DMG" "$BUILD/SayTheLines.dmg"
+gh release create "v$VERSION" "$DMG" "$BUILD/SayTheLines.dmg" "$BUILD/appcast/appcast.xml" \
   --repo "$REPO" --target main --title "$APP_NAME $VERSION" --generate-notes
 
 echo "▶ Updating the Homebrew cask"

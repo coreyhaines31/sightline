@@ -1,4 +1,4 @@
-<h1 align="center">Sightline</h1>
+<h1 align="center">Say The Lines</h1>
 
 <p align="center">A teleprompter that follows your voice, then shows you where your good takes are. Free and source available, for macOS.</p>
 
@@ -9,9 +9,9 @@
 
 ---
 
-![Sightline while prompting: a preview of the glass, the script's sections, and the controls](docs/prompting.png)
+![Say The Lines while prompting: a preview of the glass, the script's sections, and the controls](docs/prompting.png)
 
-Most teleprompters scroll at a fixed speed, so you read at the machine's pace. Sightline listens and keeps the line you're saying next to your lens. Stop to think and it waits. Flub a line, say "prompter back", and read it again.
+Most teleprompters scroll at a fixed speed, so you read at the machine's pace. Say The Lines listens and keeps the line you're saying next to your lens. Stop to think and it waits. Flub a line, say "prompter back", and read it again.
 
 When you're done, it lists where the last good read of every line is in your footage, so you can cut past the flubs.
 
@@ -19,7 +19,7 @@ When you're done, it lists where the last good read of every line is in your foo
 
 Requires macOS 14 Sonoma or later.
 
-**Download:** get the DMG from [Releases](https://github.com/coreyhaines31/sightline/releases/latest), open it, and drag **Sightline** to Applications. It's signed and notarized by Apple, and it updates itself.
+**Download:** get the DMG from [Releases](https://github.com/coreyhaines31/sightline/releases/latest), open it, and drag **Say The Lines** to Applications. It's signed and notarized by Apple, and it updates itself.
 
 **Or with Homebrew:**
 
@@ -30,26 +30,26 @@ brew install --cask coreyhaines31/tap/sightline
 **Or ask your coding agent.** Paste this into Claude Code, Codex, or another coding agent:
 
 ```text
-Install the macOS app "Sightline" for me.
+Install the macOS app "Say The Lines" for me.
 If Homebrew is installed (check with `command -v brew`), run:
   brew install --cask coreyhaines31/tap/sightline
 Otherwise, download and install the signed DMG:
-  curl -fL -o /tmp/Sightline.dmg https://github.com/coreyhaines31/sightline/releases/latest/download/Sightline.dmg
-  hdiutil attach -nobrowse -quiet -mountpoint /tmp/sightline-dmg /tmp/Sightline.dmg
-  ditto "/tmp/sightline-dmg/Sightline.app" "/Applications/Sightline.app"
+  curl -fL -o /tmp/SayTheLines.dmg https://github.com/coreyhaines31/sightline/releases/latest/download/SayTheLines.dmg
+  hdiutil attach -nobrowse -quiet -mountpoint /tmp/sightline-dmg /tmp/SayTheLines.dmg
+  ditto "/tmp/sightline-dmg/Say The Lines.app" "/Applications/Say The Lines.app"
   hdiutil detach -quiet /tmp/sightline-dmg
-Then open it with: open -a Sightline
+Then open it with: open -a "Say The Lines"
 Tell me that macOS will ask for microphone access the first time I press Start.
 Finally, run `sightline list` (Homebrew puts it on the PATH; otherwise it's
-"/Applications/Sightline.app/Contents/Helpers/sightline-cli") and tell me what it says.
-Last, ask me whether future agent sessions should know about Sightline. Only if I
+"/Applications/Say The Lines.app/Contents/Helpers/sightline-cli") and tell me what it says.
+Last, ask me whether future agent sessions should know about Say The Lines. Only if I
 say yes, append this to your own global instructions file (~/.claude/CLAUDE.md for Claude Code, ~/.codex/AGENTS.md for Codex), unless it's already there, and tell me which file you changed:
   When I ask you to write or change a video script, put it in my teleprompter with `sightline add FILE` or `sightline update TITLE FILE`. Start each section with a "# Name" line and put notes to me in [brackets].
 ```
 
 ## Using it
 
-1. **Connect your teleprompter's screen** as a second display. Sightline uses it on its own, or you can pick one in Settings.
+1. **Connect your teleprompter's screen** as a second display. Say The Lines uses it on its own, or you can pick one in Settings.
 2. **Paste a script**, or drop in a text, Markdown, Word, or rich text file. A line starting with `#` begins a section. `[Notes in brackets]` stay on screen, but you don't say them.
 3. **Press Start** (⌘↩) and read. The first time, macOS asks for the microphone, and may download Apple's speech model. On macOS 14 and 15 it also asks for speech recognition, and **Dictation** has to be on in System Settings › Keyboard.
 4. **Press Stop** (Esc), then open **Cuts**.
@@ -83,7 +83,7 @@ Each clip is the last time you read those lines, with the takes before it left o
 - **Export CSV** saves the in and out points.
 - **Copy Chapters** makes YouTube chapters from your sections, timed for after the cuts.
 
-Sightline doesn't record you, so it needs to know when your camera started. Press **Rolling** as you start recording, or say "prompter rolling" just after. You can correct the time at the bottom of the list. Treat the cut times as a rough cut: they're based on when Sightline heard each word, so check each edge.
+Say The Lines doesn't record you, so it needs to know when your camera started. Press **Rolling** as you start recording, or say "prompter rolling" just after. You can correct the time at the bottom of the list. Treat the cut times as a rough cut: they're based on when Say The Lines heard each word, so check each edge.
 
 ## Steady scroll
 
@@ -107,13 +107,13 @@ Changes show up in the app right away. Add `--json` to `add`, `list`, `show`, or
 
 ```sh
 sudo mkdir -p /usr/local/bin
-sudo ln -sf /Applications/Sightline.app/Contents/Helpers/sightline-cli /usr/local/bin/sightline
+sudo ln -sf "/Applications/Say The Lines.app/Contents/Helpers/sightline-cli" /usr/local/bin/sightline
 ```
 
 ## Privacy
 
-- **Your voice stays on your Mac.** Speech is recognized on the Mac, and audio is never saved. If macOS asks for speech recognition, its message says audio may be sent to Apple; Sightline only allows recognition on the Mac.
-- **No analytics and no account.** Sightline connects to the internet only to check for updates. macOS downloads Apple's speech model if it isn't already there.
+- **Your voice stays on your Mac.** Speech is recognized on the Mac, and audio is never saved. If macOS asks for speech recognition, its message says audio may be sent to Apple; Say The Lines only allows recognition on the Mac.
+- **No analytics and no account.** Say The Lines connects to the internet only to check for updates. macOS downloads Apple's speech model if it isn't already there.
 - **Scripts and cut lists** are plain files in `~/Library/Application Support/Sightline/`.
 
 ## Build it yourself
@@ -129,4 +129,4 @@ Scripts/run-local.sh        # builds, signs to run locally, and opens the app
 
 ## License
 
-Sightline is source available under the [Functional Source License, Version 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT): use it, change it, and run it for anything except a competing product. Each version becomes MIT two years after it's released. The name and icon are covered by the [trademark policy](TRADEMARK.md).
+Say The Lines is source available under the [Functional Source License, Version 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT): use it, change it, and run it for anything except a competing product. Each version becomes MIT two years after it's released. The name and icon are covered by the [trademark policy](TRADEMARK.md).

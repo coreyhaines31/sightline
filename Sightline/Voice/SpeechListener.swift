@@ -46,7 +46,10 @@ final class SpeechListener {
         stop()
         let current = run
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
-            fail("Allow Sightline in System Settings › Privacy & Security › Microphone to follow your voice.", run: current)
+            fail(
+                "Allow Say The Lines in System Settings › Privacy & Security › Microphone to follow your voice.",
+                run: current
+            )
             return
         }
         guard current == run else { return }

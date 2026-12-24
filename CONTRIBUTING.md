@@ -4,7 +4,7 @@ Bug reports, ideas, and pull requests are welcome. Open an issue first for anyth
 
 ## Reporting a bug
 
-[Open an issue](https://github.com/coreyhaines31/sightline/issues/new/choose) with your Sightline version (Settings › Updates), your macOS version, and what happened. If Sightline lost your place, include the lines of the script around it and what you said.
+[Open an issue](https://github.com/coreyhaines31/sightline/issues/new/choose) with your Say The Lines version (Settings › Updates), your macOS version, and what happened. If Say The Lines lost your place, include the lines of the script around it and what you said.
 
 ## Setting up
 
@@ -38,7 +38,7 @@ cd Packages/SightlineCore && swift test
 
 ## Contributor terms
 
-Sightline is licensed under FSL-1.1-MIT, and some future features may be sold under a commercial license. To keep that possible, every contribution comes with these terms. By opening a pull request, you agree that:
+Say The Lines is licensed under FSL-1.1-MIT, and some future features may be sold under a commercial license. To keep that possible, every contribution comes with these terms. By opening a pull request, you agree that:
 
 1. You wrote the contribution, or otherwise have the right to submit it.
 2. You grant Corey Haines a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, modify, and distribute your contribution, and to sublicense and relicense it under any terms, including commercial ones.

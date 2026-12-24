@@ -33,8 +33,8 @@ targets:
       - package: SightlineCore
       - package: Sparkle
       - package: PanelKit
-      # The `sightline` command; the Homebrew cask links it onto the PATH. It lives in Helpers
-      # because on a case-insensitive disk it would overwrite the app's own Sightline binary.
+      # The `sightline` command; the Homebrew cask links it onto the PATH. It lives in Helpers,
+      # away from the app's own binary.
       - target: SightlineCLI
         copy:
           destination: wrapper
@@ -47,19 +47,20 @@ targets:
     info:
       path: Sightline/Info.plist
       properties:
-        CFBundleDisplayName: Sightline
+        CFBundleDisplayName: Say The Lines
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.video
         NSHumanReadableCopyright: Copyright © 2026 Corey Haines. FSL-1.1-MIT.
-        NSMicrophoneUsageDescription: Sightline listens while you read so the script can follow your voice. Audio never leaves your Mac and is never saved.
-        NSSpeechRecognitionUsageDescription: Sightline recognizes the words you say, on your Mac, to keep your place in the script.
+        NSMicrophoneUsageDescription: Say The Lines listens while you read so the script can follow your voice. Audio never leaves your Mac and is never saved.
+        NSSpeechRecognitionUsageDescription: Say The Lines recognizes the words you say, on your Mac, to keep your place in the script.
         SUFeedURL: https://github.com/coreyhaines31/sightline/releases/latest/download/appcast.xml
         SUPublicEDKey: 5MTMTktA0NUipG5n3iJy+27VbXN9uKgO2BbCgK8yUKU=
         SUEnableAutomaticChecks: true
     settings:
       base:
-        PRODUCT_NAME: Sightline
+        PRODUCT_NAME: Say The Lines
+        PRODUCT_MODULE_NAME: Sightline
         PRODUCT_BUNDLE_IDENTIFIER: com.sightlineformac.Sightline
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   SightlineCLI:

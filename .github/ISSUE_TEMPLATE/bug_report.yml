@@ -1,5 +1,5 @@
 name: Bug report
-description: Something isn't working, or Sightline lost your place
+description: Something isn't working, or Say The Lines lost your place
 labels: [bug]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: input
     id: app-version
     attributes:
-      label: Sightline version
+      label: Say The Lines version
       description: Shown in Settings › Updates.
       placeholder: "0.2.0"
     validations:
