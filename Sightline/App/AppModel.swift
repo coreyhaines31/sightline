@@ -53,7 +53,7 @@ final class AppModel {
             .flatMap { try? JSONDecoder().decode(PrompterSettings.self, from: $0) } ?? PrompterSettings()
         selection = library.scripts.first?.id
 
-        listener.onTranscript = { [weak self] in self?.hear($0) }
+        listener.onTranscript = { [weak self] in self?.hear($0, spokenAt: $1) }
         listener.onLevel = { [weak self] in self?.level = $0 }
         listener.onReady = { [weak self] in self?.status = .listening }
         listener.onDownload = { [weak self] in self?.status = .downloading }
@@ -199,9 +199,9 @@ final class AppModel {
         listener.forgetAudio()
     }
 
-    private func hear(_ text: String) {
+    private func hear(_ text: String, spokenAt time: Double) {
         transcript = text
-        guard let command = follower.hear(text) else {
+        guard let command = follower.hear(text, at: time) else {
             session?.follow(to: follower.position, in: follower.script, at: clock)
             return
         }
@@ -248,6 +248,7 @@ final class AppModel {
 
     private func listen() {
         status = .starting
+        follower.beginListening()
         // Bias recognition toward the script's names and jargon. Apple recommends at most 100 phrases.
         var seen = Set<String>()
         let vocabulary = follower.script.words.map(\.key).filter { $0.count > 5 && seen.insert($0).inserted }

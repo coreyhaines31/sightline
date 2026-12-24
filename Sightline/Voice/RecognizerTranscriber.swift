@@ -4,7 +4,7 @@ import Speech
 /// macOS 14 to 15: `SFSpeechRecognizer`, only where it can work on this Mac. It doesn't say when each word
 /// was spoken, so forgetting means starting a new recognition task.
 final class RecognizerTranscriber: Transcriber {
-    var onTranscript: (String) -> Void = { _ in }
+    var onTranscript: (String, Double) -> Void = { _, _ in }
     var onFailure: (String) -> Void = { _ in }
 
     private let recognizer = SFSpeechRecognizer()
@@ -70,7 +70,8 @@ final class RecognizerTranscriber: Transcriber {
         guard current == generation else { return }
         if let transcript, !transcript.isEmpty {
             quickFailures = 0
-            onTranscript(transcript)
+            // Word times start over with each task, so use when it was reported.
+            onTranscript(transcript, ProcessInfo.processInfo.systemUptime)
         }
         // onTranscript may have started a new task.
         guard ended, current == generation else { return }

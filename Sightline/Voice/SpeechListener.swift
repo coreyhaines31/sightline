@@ -3,8 +3,9 @@ import AVFoundation
 /// Turns speech into text on this Mac, never on a server.
 @MainActor
 protocol Transcriber: AnyObject {
-    /// What was said since the last command or jump. Words may drop off the front as time passes.
-    var onTranscript: (String) -> Void { get set }
+    /// What was said since the last command or jump, and when its last word was spoken, in seconds on a
+    /// clock that is steady until the next `start`. Words may drop off the front as time passes.
+    var onTranscript: (String, Double) -> Void { get set }
     var onFailure: (String) -> Void { get set }
 
     /// Gets ready to listen and returns where the microphone's audio goes.
@@ -29,7 +30,7 @@ struct SpeechError: LocalizedError {
 /// Runs the microphone and hands it to the best transcriber this Mac has.
 @MainActor
 final class SpeechListener {
-    var onTranscript: (String) -> Void = { _ in }
+    var onTranscript: (String, Double) -> Void = { _, _ in }
     var onLevel: (Double) -> Void = { _ in }
     var onReady: () -> Void = {}
     var onDownload: () -> Void = {}
@@ -105,8 +106,8 @@ final class SpeechListener {
         _ transcriber: any Transcriber, hints: [String], run current: Int
     ) async throws -> any AudioSink {
         self.transcriber = transcriber
-        transcriber.onTranscript = { [weak self] text in
-            if let self, current == self.run { self.onTranscript(text) }
+        transcriber.onTranscript = { [weak self] text, time in
+            if let self, current == self.run { self.onTranscript(text, time) }
         }
         transcriber.onFailure = { [weak self] in self?.fail($0, run: current) }
         let sink = try await transcriber.start(hints: hints, onDownload: { if current == run { onDownload() } })

@@ -66,6 +66,8 @@ If the text looks backwards in the glass, turn off **Mirror text** in Settings. 
 | "Prompter rolling" | R | Marks when your camera started |
 | | Space | Pauses or resumes |
 
+You can pause for up to about three seconds between "prompter" and the rest.
+
 You can also just start the line again, click any word in the preview, or click a section.
 
 ## Foot pedal

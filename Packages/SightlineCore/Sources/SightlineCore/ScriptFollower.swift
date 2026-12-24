@@ -12,6 +12,11 @@ public struct ScriptFollower: Sendable {
 
     private static let tailLength = 8
     private static let window = 60
+    /// Seconds after "prompter" in which the rest of a command still counts. The transcriber drops
+    /// "prompter" from its text when it makes it final, which a two-second pause is enough to cause.
+    private static let commandWindow = 4.0
+    /// When "prompter" was last heard with no command after it yet.
+    private var wokenAt: Double?
 
     public init(script: ScriptText) {
         self.script = script
@@ -19,9 +24,14 @@ public struct ScriptFollower: Sendable {
 
     public mutating func jump(to index: Int) {
         position = min(max(index, 0), script.words.count)
+        wokenAt = nil
     }
 
+    /// Call when the microphone starts again. A half-heard command and its clock are gone.
+    public mutating func beginListening() { wokenAt = nil }
+
     public mutating func perform(_ command: PrompterCommand) {
+        wokenAt = nil
         switch command {
         case .top: jump(to: 0)
         case .back: jump(to: script.sentenceStart(before: position))
@@ -32,9 +42,10 @@ public struct ScriptFollower: Sendable {
 
     /// Updates the position from the transcript so far. Returns a command if the speaker gave one.
     /// After a command or a jump, pass only what was said since; older words would pull the position back.
-    public mutating func hear(_ transcript: String) -> PrompterCommand? {
+    /// - Parameter time: When its last word was spoken, in seconds since listening began.
+    public mutating func hear(_ transcript: String, at time: Double) -> PrompterCommand? {
         let heard = ScriptText.words(in: transcript).suffix(Self.tailLength).map(\.key)
-        if let command = command(in: heard) {
+        if let command = command(in: heard, at: time) {
             perform(command)
             return command
         }
@@ -110,20 +121,32 @@ public struct ScriptFollower: Sendable {
 
     /// A command counts only as the newest words. While revising, the transcriber can briefly repeat
     /// an earlier command in the middle of its text, which must not run it again.
-    private func command(in heard: [String]) -> PrompterCommand? {
-        guard let word = heard.last, let command = PrompterCommand(rawValue: word) else { return nil }
-        let fillers: Set = ["go", "to", "the"]
-        guard let wakeEnd = heard.dropLast().lastIndex(where: { !fillers.contains($0) }),
-              Self.endsWithWakeWord(heard[...wakeEnd]) else { return nil }
+    private mutating func command(in heard: [String], at time: Double) -> PrompterCommand? {
+        var sinceWake = heard[...]
+        if let wakeEnd = heard.indices.last(where: { Self.endsWithWakeWord(heard[...$0]) }) {
+            sinceWake = heard[(wakeEnd + 1)...]
+            wokenAt = sinceWake.allSatisfy(Self.fillers.contains) ? time : nil
+        } else if let woken = wokenAt, time - woken <= Self.commandWindow {
+            // One word may still be growing into a command. More than that is ordinary speech.
+            if sinceWake.filter({ !Self.fillers.contains($0) }).count > 1 { wokenAt = nil }
+        } else {
+            wokenAt = nil
+            return nil
+        }
+        guard let word = sinceWake.last, let command = PrompterCommand(rawValue: word),
+              sinceWake.dropLast().allSatisfy(Self.fillers.contains) else { return nil }
         // The speaker may be reading these words from the script.
         let nearby = script.words[max(0, position - 5)..<min(script.words.count, position + 15)].map(\.key)
         let isScripted = nearby.indices.contains { nearby[$0].hasPrefix("prompt") && nearby[$0...].prefix(4).contains(word) }
         return isScripted ? nil : command
     }
 
-    /// "prompter", including the ways a recognizer mishears it. Not plain "prompt", which people say.
+    private static let fillers: Set = ["go", "to", "the"]
+
+    /// "prompter", including the ways a recognizer mishears it. Not plain "prompt", which people say,
+    /// or the end of "tele prompter".
     private static func endsWithWakeWord(_ heard: ArraySlice<String>) -> Bool {
-        guard let last = heard.last else { return false }
+        guard let last = heard.last, heard.dropLast().last != "tele" else { return false }
         return ["prompter", "promptor", "prompters", "prompta"].contains(last)
             || (["her", "er", "or"].contains(last) && heard.dropLast().last == "prompt")
     }
