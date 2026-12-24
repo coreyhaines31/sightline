@@ -35,7 +35,7 @@ struct PromptingView: View {
     private var deck: some View {
         Fascia(nameplate: plate, isLit: !model.status.isStopped) {
             Tape(Double(model.follower.position) / Double(max(1, script.words.count)))
-            if case .voiceOff(let problem) = model.status {
+            if let problem {
                 // A row of its own: squeezed beside the keys, it would wrap until the deck outgrew the window.
                 Text(problem)
                     .foregroundStyle(theme.stop)
@@ -74,6 +74,15 @@ struct PromptingView: View {
             .foregroundStyle(theme.ink2)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var problem: String? {
+        if case .voiceOff(let problem) = model.status { return problem }
+        guard model.hearsNothing else { return nil }
+        return """
+            No sound from \(model.microphoneName). Check that it’s on, or choose another in \
+            System Settings › Sound › Input.
+            """
     }
 
     private var remaining: Double {

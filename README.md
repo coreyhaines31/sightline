@@ -72,6 +72,8 @@ You can pause for up to about three seconds between "prompter" and the rest. Tim
 
 You can also just start the line again, click any word in the preview, or click a section.
 
+If your microphone goes silent for a few seconds, such as when it's muted, a warning appears on the glass and on your desk.
+
 ## Foot pedal
 
 Set a key for each action in **Settings › Foot pedal**. While you're prompting, the pedal works even when your recording app is in front, and holding Back or Skip repeats it. It doesn't need Accessibility access.

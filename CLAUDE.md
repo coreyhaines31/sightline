@@ -20,6 +20,7 @@ Scripts/run-local.sh                      # generates the project, builds, and o
   - `ScriptText`: words, sentences, `#` sections, and `[notes]`.
   - `ScriptFollower`: aligns what was heard with the script, and spots commands.
   - `TranscriptMemory`: drops words spoken before the last command or jump.
+  - `SilenceDetector`: notices a muted or dead microphone.
   - `Session` and `CutList`: what was read when, and the parts to keep.
   - `Library`: one JSON file per script and session, shared by the app and the command.
 - `Sightline/App/AppModel.swift` owns all state. `Prompter/` draws the glass and the desk, `Voice/` listens (`AnalyzerTranscriber` on macOS 26 and later, falling back to `RecognizerTranscriber`), `Library/` has storage and Cuts, `Settings/` has settings and pedal keys.

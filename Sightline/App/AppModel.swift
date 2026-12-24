@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Observation
 import SightlineCore
 
@@ -41,6 +42,8 @@ final class AppModel {
     private(set) var transcript = ""
     private(set) var lastAction: String?
     private(set) var level = 0.0
+    /// Listening, but the microphone has been silent for a while.
+    private(set) var hearsNothing = false { didSet { if hearsNothing != oldValue { updateWindow() } } }
     private(set) var unavailablePedals: [PedalAction] = []
     private(set) var session: Session?
     private(set) var startedAt = Date.now
@@ -51,6 +54,8 @@ final class AppModel {
     private var awake: NSObjectProtocol?
     private var actionReset: Task<Void, Never>?
     private var steadyScroll: Task<Void, Never>?
+    private var silence = SilenceDetector(since: 0)
+    private var silenceWatch: Task<Void, Never>?
 
     init() {
         settings = UserDefaults.standard.data(forKey: "settings")
@@ -58,10 +63,16 @@ final class AppModel {
         selection = library.scripts.first?.id
 
         listener.onTranscript = { [weak self] in self?.hear($0, spokenAt: $1) }
-        listener.onLevel = { [weak self] in self?.level = $0 }
-        listener.onReady = { [weak self] in self?.status = .listening }
+        listener.onLevel = { [weak self] in self?.receive(decibels: $0) }
+        listener.onReady = { [weak self] in
+            self?.status = .listening
+            self?.watchForSilence()
+        }
         listener.onDownload = { [weak self] in self?.status = .downloading }
-        listener.onFailure = { [weak self] in self?.status = .voiceOff($0) }
+        listener.onFailure = { [weak self] in
+            self?.stopWatchingForSilence()
+            self?.status = .voiceOff($0)
+        }
         pedalKeys.onPress = { [weak self] in self?.perform($0) }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -85,6 +96,7 @@ final class AppModel {
         switch status {
         case .countdown(let count): .countdown(count)
         case .paused, .voiceOff, .held: .paused
+        case .listening where hearsNothing: .noSound
         case .starting, .downloading, .listening, .scrolling: .live
         }
     }
@@ -195,9 +207,14 @@ final class AppModel {
     private func didPerform(_ command: PrompterCommand?) {
         switch command {
         case .rolling: session?.rolledAt = clock
-        case .pause: status = .held
+        case .pause:
+            status = .held
+            stopWatchingForSilence()  // People go quiet on purpose here.
         default:
-            if command == .resume { status = .listening }
+            if command == .resume {
+                status = .listening
+                watchForSilence()
+            }
             session?.jump(to: follower.position, at: clock)
         }
         transcript = ""
@@ -241,6 +258,7 @@ final class AppModel {
 
     private func halt() {
         listener.stop()
+        stopWatchingForSilence()
         steadyScroll?.cancel()
         steadyScroll = nil
     }
@@ -276,6 +294,38 @@ final class AppModel {
 
     private func claimPedal() {
         unavailablePedals = pedalKeys.register(settings.pedal)
+    }
+}
+
+// MARK: - Microphone level
+
+extension AppModel {
+    /// The microphone macOS is using.
+    var microphoneName: String { AVCaptureDevice.default(for: .audio)?.localizedName ?? "your microphone" }
+
+    private func receive(decibels: Double) {
+        // Map -50 dB...0 dB to 0...1.
+        level = max(0, min(1, (decibels + 50) / 50))
+        silence.receive(decibels: decibels, at: clock)
+        if hearsNothing, !silence.isSilent(at: clock) { hearsNothing = false }
+    }
+
+    private func watchForSilence() {
+        stopWatchingForSilence()
+        silence = SilenceDetector(since: clock)
+        silenceWatch = Task {
+            while true {
+                try? await Task.sleep(for: .seconds(0.25))
+                if Task.isCancelled { return }
+                hearsNothing = silence.isSilent(at: clock)
+            }
+        }
+    }
+
+    private func stopWatchingForSilence() {
+        silenceWatch?.cancel()
+        silenceWatch = nil
+        hearsNothing = false
     }
 }
 

@@ -31,6 +31,7 @@ struct SpeechError: LocalizedError {
 @MainActor
 final class SpeechListener {
     var onTranscript: (String, Double) -> Void = { _, _ in }
+    /// The microphone's level, in decibels below full scale.
     var onLevel: (Double) -> Void = { _ in }
     var onReady: () -> Void = {}
     var onDownload: () -> Void = {}
@@ -83,7 +84,7 @@ final class SpeechListener {
         sink = nil
         transcriber?.stop()
         transcriber = nil
-        onLevel(0)
+        onLevel(-.infinity)
     }
 
     func forgetTranscript() { transcriber?.forgetTranscript() }
@@ -147,8 +148,7 @@ final class SpeechListener {
             guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
             let count = Int(buffer.frameLength)
             let power = (0..<count).reduce(Float(0)) { $0 + samples[$1] * samples[$1] } / Float(count)
-            // Map -50 dB...0 dB to 0...1.
-            onLevel(Double(max(0, min(1, (10 * log10(max(power, 1e-9)) + 50) / 50))))
+            onLevel(Double(10 * log10(power)))
         }
     }
 
